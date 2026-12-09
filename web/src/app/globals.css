@@ -1,0 +1,119 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #09090b;
+  --surface: #fafafa;
+  --border: #e4e4e7;
+  --accent: #2563eb;
+  --accent-soft: #eff6ff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  background-color: #ffffff;
+  color: #09090b;
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================================================
+   STRICT THREE-LEVEL TYPOGRAPHY SYSTEM
+   ============================================================================ */
+
+/* 1. Title: Page titles and primary headings */
+.type-title {
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 1.5rem;      /* 24px */
+  line-height: 2rem;      /* 32px */
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: #09090b;
+}
+
+/* 2. Heading: Section headings, card headings, and subsection headings */
+.type-heading {
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 1rem;        /* 16px */
+  line-height: 1.5rem;    /* 24px */
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #09090b;
+}
+
+/* 3. Body: All paragraphs, labels, descriptions, tables, navigation, buttons, metadata */
+.type-body {
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.875rem;    /* 14px */
+  line-height: 1.375rem;  /* 22px */
+}
+
+/* Blueprint dot grid for interactive workflow and Mermaid diagram canvases */
+.bg-blueprint-grid {
+  background-color: #ffffff;
+  background-image: radial-gradient(#e4e4e7 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Minimal scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+.mermaid-canvas svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Clean PDF / print report styling */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #09090b !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-full-width {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
