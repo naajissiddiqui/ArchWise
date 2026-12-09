@@ -1,6 +1,6 @@
 # ArchWise — Autonomous Multi-Agent AI Software Architecture Designer
 
-ArchWise is a production-quality multi-agent AI system built with **LangGraph**, **Google Gemini**, **FastAPI**, **Streamlit**, and **Neon PostgreSQL**. Given a natural-language description of a software application, four specialized AI agents collaborate through a stateful, checkpointed LangGraph workflow to analyze requirements, design system topology and data/infrastructure layers in parallel, perform critical architecture reviews with bounded revision loops, and generate a structured Markdown technical architecture report with Mermaid.js diagrams.
+ArchWise is a production-quality multi-agent AI system built with **LangGraph**, **Google Gemini**, **FastAPI**, **Next.js**, and **Neon PostgreSQL**. Given a natural-language description of a software application, four specialized AI agents collaborate through a stateful, checkpointed LangGraph workflow to analyze requirements, design system topology and data/infrastructure layers in parallel, perform critical architecture reviews with bounded revision loops, and generate a structured Markdown technical architecture report with Mermaid.js diagrams.
 
 ---
 
@@ -14,11 +14,11 @@ ArchWise is a production-quality multi-agent AI system built with **LangGraph**,
   - Bounded revision loop (up to 3 revisions) targeting only the agent(s) flagged by the Architecture Reviewer.
 - **Neon PostgreSQL Cloud Persistence**:
   - Async `psycopg` connection pooling (`AsyncConnectionPool`) configured for Neon (`sslmode=require`, PgBouncer-compatible `prepare_threshold=0`).
-  - Versioned SQL migrations (`app/db/migrations/001_initial_schema.sql`) storing `users`, `projects`, `workflow_runs`, `requirements_specs`, `architecture_designs` (including Mermaid diagram sources), `architecture_reviews`, and `architecture_reports`.
+  - Versioned SQL migrations (`app/db/migrations/001_initial_schema.sql`, `002_jwt_auth_and_seed_user.sql`) storing `users`, `projects`, `workflow_runs`, `requirements_specs`, `architecture_designs` (including Mermaid diagram sources), `architecture_reviews`, and `architecture_reports`.
   - Official **LangGraph PostgreSQL Checkpointer** (`AsyncPostgresSaver`) persisting workflow state and enabling interruption recovery in Neon.
-- **Clean FastAPI Backend & Minimal Streamlit Frontend**:
-  - Streamlit communicates exclusively with FastAPI over HTTP/JSON.
-  - Renders Mermaid.js system and ER diagrams with an inline source fallback and one-click Markdown report download.
+- **FastAPI Backend & Next.js Frontend with JWT Authentication**:
+  - Next.js frontend communicates with FastAPI over same-origin HTTP/JSON (`/api/*`) with Bearer JWT authentication.
+  - Renders interactive Mermaid.js system and ER diagrams with zoom/pan/fullscreen, source inspection, and Markdown/PDF report export.
 - **Separated Offline Mock Mode**: Explicit `ARCHWISE_MOCK_MODE=true` / `use_mock=true` option for deterministic offline testing without Gemini API calls, clearly tagged so mock data is never confused with real Gemini outputs.
 
 ---
@@ -27,7 +27,7 @@ ArchWise is a production-quality multi-agent AI system built with **LangGraph**,
 
 ```mermaid
 flowchart TD
-    UI["Streamlit Frontend"] -->|HTTP / JSON| API["FastAPI Backend"]
+    UI["Next.js Frontend"] -->|HTTP / JSON (Same Origin /api/*)| API["FastAPI Backend"]
     API -->|Async Pool| Neon[("Neon PostgreSQL\nApp Tables + LangGraph Checkpoints")]
     API --> Graph["LangGraph StateGraph"]
 
@@ -79,8 +79,9 @@ flowchart TD
 - **LLM Provider:** Google Gemini API (configurable via `GEMINI_MODEL`)
 - **Database & Checkpointing:** Neon PostgreSQL, `psycopg[binary,pool]`, `langgraph-checkpoint-postgres` (`AsyncPostgresSaver`)
 - **Backend:** FastAPI, Uvicorn, Pydantic v2
-- **Frontend:** Next.js 16 (TypeScript, Tailwind CSS, Geist Sans/Mono, Mermaid.js, Lucide Icons) — legacy Streamlit UI also retained in `frontend/streamlit_app.py`
+- **Frontend:** Next.js 16 (TypeScript, Tailwind CSS, Geist Sans/Mono, Mermaid.js, Lucide Icons)
 - **Testing:** Pytest, `pytest-asyncio`
+- **Deployment:** Single-project Vercel deployment via Vercel Services (`vercel.json`)
 
 ---
 
@@ -102,10 +103,10 @@ Archwise/
 │   │   └── settings.py
 │   ├── db/
 │   │   ├── connection.py
-│   │   ├── models.py
 │   │   ├── migrations.py
 │   │   └── migrations/
-│   │       └── 001_initial_schema.sql
+│   │       ├── 001_initial_schema.sql
+│   │       └── 002_jwt_auth_and_seed_user.sql
 │   ├── graph/
 │   │   ├── state.py
 │   │   ├── nodes.py
@@ -117,20 +118,27 @@ Archwise/
 │   │   ├── architecture.py
 │   │   └── review.py
 │   ├── services/
+│   │   ├── auth.py
 │   │   ├── project_service.py
 │   │   └── report_generator.py
 │   └── main.py
-├── frontend/
-│   └── streamlit_app.py
+├── web/
+│   ├── next.config.ts
+│   ├── package.json
+│   └── src/
 ├── tests/
 │   ├── conftest.py
 │   ├── test_agents.py
-│   ├── test_workflow.py
+│   ├── test_api.py
+│   ├── test_auth.py
 │   ├── test_database.py
-│   └── test_api.py
+│   └── test_workflow.py
 ├── .env.example
 ├── .gitignore
+├── .python-version
+├── pyproject.toml
 ├── requirements.txt
+├── vercel.json
 └── README.md
 ```
 
@@ -189,7 +197,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000 --loop app.db.connection:selec
 
 Interactive OpenAPI docs are available at `http://127.0.0.1:8000/docs`.
 
-### Start the Next.js Frontend (Recommended)
+### Start the Next.js Frontend
 
 In a second terminal:
 
@@ -199,9 +207,30 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser. Next.js proxies `/api/*` and `/health` directly to the FastAPI backend (`http://127.0.0.1:8000` by default, configurable via `BACKEND_URL`).
+Open `http://localhost:3000` in your browser. In local development, Next.js proxies `/api/*` and `/health` to the local FastAPI server (`http://127.0.0.1:8000` by default, configurable via `BACKEND_URL`). On Vercel production, routing is handled at the edge via `vercel.json` Services rewrites on the same domain.
 
-*(Legacy Streamlit UI is also still available via `streamlit run frontend/streamlit_app.py`.)*
+---
+
+## Deploying to Vercel (One Project via Vercel Services)
+
+ArchWise deploys as **one Vercel project** sharing a single domain using [vercel.json](vercel.json):
+
+- `frontend` service (`root: "web/"`, `framework: "nextjs"`) serves `/` and all UI routes.
+- `backend` service (`root: "."`, `framework: "fastapi"`, `entrypoint: "app.main:app"`, `maxDuration: 300`) handles `/api/*` and `/health`.
+- Python dependencies and Python `3.12` version are declared in `pyproject.toml` and `.python-version`.
+- Under Vercel serverless (`VERCEL=1`), `DatabaseManager` uses serverless-safe pool sizing (`min_size=0`, bounded `max_size`) and workflow `generate`/`resume` calls execute inline within the Fluid Compute execution window (`maxDuration: 300`) so LangGraph agent runs are not terminated mid-flight after returning a response.
+
+### Vercel Import & Environment Setup
+
+1. Go to **Vercel Dashboard -> Add New -> Project** and import your GitHub repository.
+2. Keep **Root Directory** as `.` (repository root — do **not** point Root Directory at `web/`) so Vercel reads the root `vercel.json`.
+3. Add **server-side** Environment Variables (never prefix secrets with `NEXT_PUBLIC_`):
+   - `GOOGLE_API_KEY`: Your Google Gemini API key.
+   - `GEMINI_MODEL`: e.g. `gemini-3.5-flash-lite`
+   - `DATABASE_URL`: Your Neon PostgreSQL pooled connection string (`-pooler...sslmode=require`).
+   - `JWT_SECRET_KEY`: A strong random 32+ character signing secret.
+   - Optional: `LANGCHAIN_TRACING_V2`, `LANGCHAIN_API_KEY`, `LANGCHAIN_PROJECT`.
+4. Deploy. Both Next.js (`/`) and FastAPI (`/api/*`, `/api/health`) will build and serve under the same domain.
 
 ---
 
@@ -209,14 +238,15 @@ Open `http://localhost:3000` in your browser. Next.js proxies `/api/*` and `/hea
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/health` | Returns backend readiness, Gemini API key status, and Neon PostgreSQL connection status. |
-| `POST` | `/api/users` | Registers or updates an architect user profile in PostgreSQL. |
-| `GET` | `/api/users` | Lists architect user profiles. |
-| `POST` | `/api/projects` | Creates a new software architecture project. |
-| `GET` | `/api/projects` | Lists saved projects ordered by most recent update. |
+| `GET` | `/api/health` | Returns backend readiness, Gemini API key status, and Neon PostgreSQL connection status. |
+| `POST` | `/api/auth/register` | Registers a new user and returns a signed JWT access token. |
+| `POST` | `/api/auth/login` | Authenticates via email/password and returns a signed JWT access token. |
+| `GET` | `/api/auth/me` | Returns the currently authenticated user profile. |
+| `POST` | `/api/projects` | Creates a new software architecture project owned by the authenticated user. |
+| `GET` | `/api/projects` | Lists saved projects owned by the authenticated user. |
 | `GET` | `/api/projects/{project_id}` | Retrieves project details. |
-| `GET` | `/api/runs` | Lists recent LangGraph workflow executions. |
-| `POST` | `/api/architecture/generate` | Starts the LangGraph workflow (`?wait=true` optional for synchronous completion). |
+| `GET` | `/api/runs` | Lists recent LangGraph workflow executions owned by the authenticated user. |
+| `POST` | `/api/architecture/generate` | Starts the LangGraph workflow (`?wait=true` optional locally; runs inline on Vercel). |
 | `GET` | `/api/architecture/{thread_id}` | Retrieves workflow status, agent progress, clarification prompts, and generated artifacts. |
 | `GET` | `/api/architecture/{thread_id}/report` | Retrieves the persisted Markdown report and Mermaid diagrams. |
 | `POST` | `/api/architecture/{thread_id}/resume` | Resumes a paused workflow checkpoint from Neon PostgreSQL after clarification or approval. |
@@ -245,5 +275,5 @@ pytest -v
 ## Known Limitations & Future Improvements
 
 - **Live Streaming Tokens:** Current UI polls `/api/architecture/{thread_id}` for node-level status rather than streaming token deltas over SSE/WebSockets.
-- **Authentication:** User profiles are stored in Neon PostgreSQL (`users` table) for project attribution; full OAuth2/JWT login is left as a future enhancement.
+- **Serverless Duration:** On Vercel Serverless (`VERCEL=1`), LangGraph runs complete inline within Fluid Compute's `maxDuration` (`300s` default); multi-revision runs or upstream API retries exceeding the edge HTTP window can be moved to Vercel Queues/Workflows if needed.
 - **Cost Estimation & IaC Export:** Future releases can translate `DatabaseInfraDesign` into Terraform/Bicep templates and rough cloud cost ranges.

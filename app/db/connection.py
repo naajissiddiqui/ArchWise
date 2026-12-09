@@ -59,19 +59,28 @@ class DatabaseManager:
                 "Set DATABASE_URL in .env to your Neon connection string."
             )
 
+        min_size = 0 if self.settings.is_serverless else self.settings.db_pool_min_size
+        max_size = (
+            min(max(1, self.settings.db_pool_max_size), 5)
+            if self.settings.is_serverless
+            else self.settings.db_pool_max_size
+        )
+        max_idle = 60.0 if self.settings.is_serverless else 180.0
+
         logger.info(
-            "Opening Neon PostgreSQL async connection pool (min=%d, max=%d)",
-            self.settings.db_pool_min_size,
-            self.settings.db_pool_max_size,
+            "Opening Neon PostgreSQL async connection pool (min=%d, max=%d, serverless=%s)",
+            min_size,
+            max_size,
+            self.settings.is_serverless,
         )
         # autocommit=True, prepare_threshold=None, and check_connection ensure
         # compatibility with AsyncPostgresSaver and Neon serverless idle scaling.
         self._pool = AsyncConnectionPool(
             conninfo=dsn,
-            min_size=self.settings.db_pool_min_size,
-            max_size=self.settings.db_pool_max_size,
+            min_size=min_size,
+            max_size=max_size,
             timeout=self.settings.db_pool_timeout,
-            max_idle=180.0,
+            max_idle=max_idle,
             max_lifetime=600.0,
             reconnect_timeout=30.0,
             check=AsyncConnectionPool.check_connection,

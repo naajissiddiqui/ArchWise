@@ -65,6 +65,7 @@ async def get_current_user(
 
 
 @router.get("/health", response_model=HealthResponse, tags=["System"])
+@router.get("/api/health", response_model=HealthResponse, tags=["System"])
 async def health_check(
     request: Request,
     settings: Settings = Depends(get_settings),
@@ -239,7 +240,8 @@ async def generate_architecture(
         )
 
     scoped_payload = payload.model_copy(update={"user_id": current_user.user_id})
-    return await service.start_workflow(scoped_payload, run_in_background=not wait)
+    run_inline = wait or settings.is_serverless
+    return await service.start_workflow(scoped_payload, run_in_background=not run_inline)
 
 
 @router.get(
@@ -329,10 +331,11 @@ async def resume_architecture_workflow(
             detail="Provide clarification_answers, approved, or additional_notes to resume.",
         )
 
+    run_inline = wait or service.settings.is_serverless
     resumed = await service.resume_workflow(
         thread_id=thread_id,
         payload=payload,
-        run_in_background=not wait,
+        run_in_background=not run_inline,
         user_id=current_user.user_id,
     )
     assert resumed is not None

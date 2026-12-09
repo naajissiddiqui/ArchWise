@@ -69,7 +69,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const archwiseApi = {
-  getHealth: () => request<HealthResponse>("/health"),
+  getHealth: () => request<HealthResponse>("/api/health"),
 
   login: (payload: LoginRequest) =>
     request<AuthTokenResponse>("/api/auth/login", {

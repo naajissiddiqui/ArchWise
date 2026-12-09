@@ -449,3 +449,39 @@ def test_jwt_auth_isolation_between_users():
             json={"email": "naajis@gmail.com", "password": "wrong-password"},
         )
         assert bad.status_code == 401
+
+
+def test_vercel_serverless_runs_workflow_inline():
+    """When VERCEL is enabled, workflow generate/resume run inline without detached background tasks."""
+    settings = Settings(
+        GOOGLE_API_KEY="",
+        DATABASE_URL="postgresql://user:pass@ep-test.neon.tech/archwise?sslmode=require",
+        ARCHWISE_MOCK_MODE=True,
+        VERCEL=True,
+        _env_file=None,
+    )
+    stub = _StubProjectService(settings=settings)
+    seen_bg_flags: list[bool] = []
+    orig_start = stub.start_workflow
+
+    async def tracked_start(payload, *, run_in_background: bool = True):
+        seen_bg_flags.append(run_in_background)
+        return await orig_start(payload, run_in_background=run_in_background)
+
+    stub.start_workflow = tracked_start  # type: ignore[method-assign]
+    app = create_app(settings=settings, project_service=stub)
+
+    with TestClient(app) as client:
+        assert client.get("/api/health").status_code == 200
+        headers = _auth_headers(client)
+        gen = client.post(
+            "/api/architecture/generate",
+            json={
+                "project_name": "Serverless Check",
+                "requirements": "Build a multi-tenant telemetry SaaS supporting 100k concurrent streams.",
+                "use_mock": True,
+            },
+            headers=headers,
+        )
+        assert gen.status_code == 202
+        assert seen_bg_flags == [False]

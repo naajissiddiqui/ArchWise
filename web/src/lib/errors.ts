@@ -90,8 +90,8 @@ export function parseErrorInfo(
     return {
       title: "Unable to connect to ArchWise backend",
       code: "CONNECTION",
-      message: "The frontend could not reach the FastAPI server on port 8000.",
-      hint: "Verify that the ArchWise backend server is running and healthy, then retry.",
+      message: "Unable to reach the ArchWise backend service.",
+      hint: "Verify that the backend service is running and reachable, then retry.",
       details: trimmed,
     };
   }

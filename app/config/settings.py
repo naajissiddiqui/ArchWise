@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     # Neon PostgreSQL configuration
     database_url: str = Field(default="", alias="DATABASE_URL")
+    langgraph_checkpoint_db_url: str = Field(default="", alias="LANGGRAPH_CHECKPOINT_DB_URL")
     pghost: str = Field(default="", alias="PGHOST")
     pgport: int = Field(default=5432, alias="PGPORT")
     pgdatabase: str = Field(default="archwise", alias="PGDATABASE")
@@ -48,6 +49,10 @@ class Settings(BaseSettings):
     max_revisions: int = Field(default=3, alias="MAX_REVISIONS")
     llm_max_retries: int = Field(default=3, alias="LLM_MAX_RETRIES")
     mock_mode: bool = Field(default=False, alias="ARCHWISE_MOCK_MODE")
+
+    # Serverless / deployment detection
+    vercel: bool = Field(default=False, alias="VERCEL")
+    vercel_env: str = Field(default="", alias="VERCEL_ENV")
 
     # Optional LangSmith observability
     langchain_tracing_v2: bool = Field(default=False, alias="LANGCHAIN_TRACING_V2")
@@ -77,9 +82,14 @@ class Settings(BaseSettings):
         return bool(key) and key != "your_gemini_api_key_here"
 
     @property
+    def is_serverless(self) -> bool:
+        """Return True when running inside Vercel's serverless runtime."""
+        return bool(self.vercel or self.vercel_env or os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+
+    @property
     def effective_database_url(self) -> str:
         """Resolve and normalize the PostgreSQL DSN from DATABASE_URL or PG* variables."""
-        raw = self.database_url.strip()
+        raw = self.database_url.strip() or self.langgraph_checkpoint_db_url.strip()
         if raw:
             if raw.startswith("postgres://"):
                 raw = "postgresql://" + raw[len("postgres://") :]
