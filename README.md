@@ -252,28 +252,3 @@ ArchWise deploys as **one Vercel project** sharing a single domain using [vercel
 | `POST` | `/api/architecture/{thread_id}/resume` | Resumes a paused workflow checkpoint from Neon PostgreSQL after clarification or approval. |
 
 ---
-
-## Running Tests
-
-All unit and integration tests use deterministic mocks so no paid Gemini or external database calls are required:
-
-```bash
-pytest -v
-```
-
----
-
-## Screenshots
-
-- `[Screenshot Placeholder: Dashboard — Projects & Recent Architecture Reports]`
-- `[Screenshot Placeholder: New Project Form]`
-- `[Screenshot Placeholder: Agent Execution — Live Status & Reviewer Feedback]`
-- `[Screenshot Placeholder: Architecture Results — Mermaid Diagrams & Markdown Export]`
-
----
-
-## Known Limitations & Future Improvements
-
-- **Live Streaming Tokens:** Current UI polls `/api/architecture/{thread_id}` for node-level status rather than streaming token deltas over SSE/WebSockets.
-- **Serverless Duration:** On Vercel Serverless (`VERCEL=1`), LangGraph runs complete inline within Fluid Compute's `maxDuration` (`300s` default); multi-revision runs or upstream API retries exceeding the edge HTTP window can be moved to Vercel Queues/Workflows if needed.
-- **Cost Estimation & IaC Export:** Future releases can translate `DatabaseInfraDesign` into Terraform/Bicep templates and rough cloud cost ranges.
